@@ -38,14 +38,13 @@ class Move:
 
 
 class Undo:
-    __slots__ = ('move', 'wc', 'bc', 'ep', 'sd', 'ep_sq', 'castle', 'wk', 'bk', 'eval', 'hash')
+    __slots__ = ('move', 'wc', 'bc', 'ep', 'sd', 'castle', 'wk', 'bk', 'eval', 'hash')
 
     # This class represents the information needed to undo a move.
     # move      -- the move being undone
     # wc, bc    -- castling rights before the move
     # ep        -- en passant square before the move
     # sd        -- side to move before the move
-    # ep_sq     -- the square of the captured pawn for en passant captures (for restoring captured pawn)
     # castle    -- if the move was a castling move, this indicates the rook move
     # wk, bk    -- the king squares before the move
     # hash      -- the Zobrist hash of the position before the move
@@ -60,7 +59,6 @@ class Undo:
         self.wk = wk
         self.bk = bk
 
-        self.ep_sq: tuple[int, int] | None = None
         self.castle: int | None = None  # queenside: 0, kingside: 1 or None
 
         self.eval: int = 0
@@ -340,7 +338,7 @@ class Position:
         src, dst, promo = move.src, move.dst, move.promo
         r0, c0 = src
         r1, c1 = dst
-        piece = board[r0][c0]
+        piece = move.piece
 
         # Remove en passant hash if exists
         if self.ep is not None:
@@ -349,13 +347,9 @@ class Position:
         captured = move.captured
         # Handle en passant capture
         if abs(piece) == PAWN and self.ep and dst == self.ep:
-            # Add captured piece for en passant undo
-            undo.ep_sq = (r0, c1)
-
             # Remove captured pawn from board and hash
-            sq_ep = r0 * 8 + c1
-            captured_pawn = PAWN * self.sd
-            self.hash ^= PIECE_KEYS[PIECE_INDEX[captured_pawn]][sq_ep]
+            captured_pawn = -PAWN * self.sd
+            self.hash ^= PIECE_KEYS[PIECE_INDEX[captured_pawn]][r0 * 8 + c1]
 
             board[r0][c1] = EMPTY
             self.eval -= piece_eval(captured_pawn, r0, c1)  # remove captured pawn from evaluation
@@ -535,12 +529,11 @@ class Position:
                 board[r1][0] = rook
 
         # Restore captured piece
-        if undo.move.captured:
-            if undo.ep_sq:
-                er, ec = undo.ep_sq
-                board[er][ec] = undo.move.captured
+        if move.captured:
+            if abs(move.piece) == PAWN and undo.ep is not None and move.dst == undo.ep:
+                board[r0][c1] = move.captured   # captured pawn sits on the source row, destination column
             else:
-                board[r1][c1] = undo.move.captured
+                board[r1][c1] = move.captured
 
         return self
 

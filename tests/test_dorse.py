@@ -303,7 +303,7 @@ def test_push_black():
     board, wc, bc, ep, sd = parse_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1")
     pos = Position(board, wc, bc, ep, sd)
 
-    move = Move(coord('e7'), coord('e5'), 0, PAWN)  # e7 to e5
+    move = Move(coord('e7'), coord('e5'), 0, -PAWN)  # e7 to e5
     pos = pos.push(move)
 
     expected_board, *_ = parse_fen("rnbqkbnr/pppp1ppp/8/4p3/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
@@ -361,6 +361,28 @@ def test_push_en_passant_black():
     assert pos.board == expected_board
     assert pos.ep == None
     assert pos.sd == 1
+
+def test_push_en_passant_via_gen_moves_white():
+    board, wc, bc, ep, sd = parse_fen("rnbqkbnr/1pp1pppp/p7/3pP3/8/8/PPPP1PPP/RNBQKBNR w KQkq d6 0 1")
+    pos = Position(board, wc, bc, ep, sd)
+
+    pos.make_uci_move("e5d6")
+
+    assert pos.board[4][3] == EMPTY
+    assert pos.board[5][3] == PAWN
+    assert pos.hash == pos.gen_hash()
+    assert pos.eval == evaluator(pos)
+
+def test_push_en_passant_via_gen_moves_black():
+    board, wc, bc, ep, sd = parse_fen("rnbqkbnr/1pp1pppp/p7/8/3pP3/P4N2/1PPP1PPP/RNBQKB1R b KQkq e3 0 1")
+    pos = Position(board, wc, bc, ep, sd)
+
+    pos.make_uci_move("d4e3")
+
+    assert pos.board[3][4] == EMPTY
+    assert pos.board[2][4] == -PAWN
+    assert pos.hash == pos.gen_hash()
+    assert pos.eval == evaluator(pos)
 
 def test_push_castling_kingside_white():
     board, wc, bc, ep, sd = parse_fen("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1")
